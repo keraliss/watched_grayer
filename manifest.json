@@ -1,0 +1,63 @@
+{
+  "manifest_version": 3,
+  "name": "SIMKL x Hotstar + Hoichoi Watched Grayer",
+  "version": "0.1.0",
+  "description": "Dims watched Hotstar and Hoichoi titles using your SIMKL watch history.",
+  "permissions": [
+    "storage",
+    "alarms",
+    "identity"
+  ],
+  "host_permissions": [
+    "https://hotstar.com/*",
+    "https://www.hotstar.com/*",
+    "https://www.hoichoi.tv/*",
+    "https://hoichoi.tv/*",
+    "https://api.simkl.com/*",
+    "https://simkl.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "SIMKL x Hotstar + Hoichoi",
+    "default_popup": "popup/popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://hotstar.com/*",
+        "https://www.hotstar.com/*",
+        "https://hoichoi.tv/*",
+        "https://www.hoichoi.tv/*"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "js": [
+        "lib/browser.js",
+        "lib/storage.js",
+        "lib/matcher.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [],
+      "matches": [
+        "https://hotstar.com/*",
+        "https://www.hotstar.com/*",
+        "https://hoichoi.tv/*",
+        "https://www.hoichoi.tv/*"
+      ]
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "simkl-hotstar@example.com",
+      "strict_min_version": "121.0"
+    }
+  }
+}

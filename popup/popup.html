@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SIMKL x Hotstar + Hoichoi</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <section class="hero">
+        <p class="eyebrow">SIMKL x Hotstar + Hoichoi</p>
+        <h1>Watched Grayer</h1>
+        <p class="subtle">Gray out Hotstar and Hoichoi titles you have already watched on SIMKL.</p>
+      </section>
+
+      <section class="panel status-panel">
+        <div class="status-row">
+          <div>
+            <p class="label">SIMKL connection</p>
+            <p id="connection-text" class="value">Checking...</p>
+          </div>
+          <span id="connection-badge" class="status-badge">Checking</span>
+        </div>
+      </section>
+
+      <section id="signed-out" class="panel">
+        <p class="value">Not connected to SIMKL yet.</p>
+        <p class="hint">Sign in once to import your watched history and start dimming matching titles.</p>
+        <button id="login-button" class="button primary" type="button">Connect SIMKL</button>
+        <details class="manual-auth">
+          <summary>Use existing access token</summary>
+          <p class="hint">
+            If OAuth keeps failing, paste a SIMKL `access_token` here and the extension will try to
+            use it directly.
+          </p>
+          <textarea
+            id="token-input"
+            class="token-input"
+            rows="3"
+            placeholder="Paste SIMKL access token"
+          ></textarea>
+          <button id="token-save-button" class="button ghost" type="button">Use Token</button>
+        </details>
+      </section>
+
+      <section id="signed-in" class="panel hidden">
+        <div class="profile">
+          <div class="avatar" id="avatar-fallback">S</div>
+          <img id="avatar-image" class="avatar hidden" alt="SIMKL avatar" />
+          <div>
+            <p class="label">Signed in as</p>
+            <p id="username" class="value">-</p>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="sync-button" class="button primary" type="button">Sync Now</button>
+          <button id="signout-button" class="button ghost" type="button">Disconnect</button>
+        </div>
+
+        <div class="meta">
+          <div>
+            <p class="label">Last synced</p>
+            <p id="last-synced" class="value">Never</p>
+          </div>
+          <div>
+            <p class="label">Status</p>
+            <p id="sync-status" class="value">Idle</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <label class="toggle-row" for="enabled-toggle">
+          <span>
+            <span class="label">Enable on Hotstar</span>
+            <span class="hint">Instantly dim watched cards on Hotstar and Hoichoi.</span>
+          </span>
+          <input id="enabled-toggle" type="checkbox" checked />
+        </label>
+
+        <label class="toggle-row" for="badge-toggle">
+          <span>
+            <span class="label">Show badge</span>
+            <span class="hint">Display a small Watched pill on matched cards.</span>
+          </span>
+          <input id="badge-toggle" type="checkbox" />
+        </label>
+
+        <label class="slider-block" for="opacity-slider">
+          <span class="label">Card opacity</span>
+          <div class="slider-row">
+            <input id="opacity-slider" type="range" min="0.15" max="0.8" step="0.05" value="0.35" />
+            <output id="opacity-value">35%</output>
+          </div>
+        </label>
+      </section>
+
+      <p id="error-message" class="error hidden"></p>
+      <p id="debug-message" class="hint hidden"></p>
+    </main>
+
+    <script src="../lib/browser.js"></script>
+    <script src="../lib/storage.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

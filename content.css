@@ -1,0 +1,29 @@
+:root {
+  --simkl-watched-opacity: 0.35;
+}
+
+[data-simkl-watched="true"] {
+  filter: grayscale(1) saturate(0) opacity(var(--simkl-watched-opacity));
+  transition: filter 160ms ease;
+  position: relative;
+}
+
+[data-simkl-watched="true"]::after {
+  content: "Watched";
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(16, 18, 27, 0.88);
+  color: #eef2ff;
+  font: 600 11px/1 system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  opacity: 0;
+  pointer-events: none;
+}
+
+html[data-simkl-show-badge="true"] [data-simkl-watched="true"]::after {
+  opacity: 1;
+}
