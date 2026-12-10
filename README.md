@@ -1,6 +1,6 @@
-# SIMKL x Hotstar + Hoichoi Browser Extension
+# SIMKL Watched Grayer (Hotstar, Hoichoi, Prime Video)
 
-Browser extension scaffold for Chrome and Firefox that signs into SIMKL, syncs your watched history, and dims matching titles on Disney+ Hotstar and Hoichoi.
+Browser extension scaffold for Chrome and Firefox that signs into SIMKL, syncs your watched history, and dims matching titles on Disney+ Hotstar, Hoichoi and Amazon Prime Video (primevideo.com, plus amazon.in and amazon.com under /gp/video).
 
 ## What is included
 
@@ -8,8 +8,14 @@ Browser extension scaffold for Chrome and Firefox that signs into SIMKL, syncs y
 - Shared content-script matching that can work across Hotstar and Hoichoi
 - SIMKL OAuth flow using `chrome.identity.launchWebAuthFlow`
 - Watched-data sync and caching in `chrome.storage.local`
-- Popup controls for sign-in, sync, enable toggle, badge toggle, and opacity
+- Popup controls for sign-in, sync, enable toggle, badge toggle, opacity, and JSON data export
 - MutationObserver-based DOM scanning with normalization and fuzzy title matching
+- Status-aware matching: completed/dropped titles are dimmed by default, while watching, on-hold and plan-to-watch titles get colored badges (for example `Next S02E04`, `Planned`, `Watched · ★8`)
+- Choose which SIMKL statuses to dim, and whether to dim or fully hide them
+- Hover a dimmed poster to see it in full color
+- Right-click a wrong match and choose "Watched Grayer: wrong match" to ignore that title
+- Toolbar badge with the number of dimmed titles on the current tab, plus library and page stats in the popup
+- Background syncs check `/sync/activities` first and only re-download the library when something changed
 
 ## Before loading the extension
 

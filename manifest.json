@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "SIMKL x Hotstar + Hoichoi Watched Grayer",
+  "name": "SIMKL Watched Grayer (Hotstar, Hoichoi, Prime Video)",
   "version": "0.1.0",
-  "description": "Dims watched Hotstar and Hoichoi titles using your SIMKL watch history.",
+  "description": "Dims watched Hotstar, Hoichoi and Prime Video titles using your SIMKL watch history.",
   "permissions": [
     "storage",
     "alarms",
-    "identity"
+    "identity",
+    "contextMenus"
   ],
   "host_permissions": [
     "https://hotstar.com/*",
@@ -14,13 +15,17 @@
     "https://www.hoichoi.tv/*",
     "https://hoichoi.tv/*",
     "https://api.simkl.com/*",
-    "https://simkl.com/*"
+    "https://simkl.com/*",
+    "https://www.primevideo.com/*",
+    "https://primevideo.com/*",
+    "https://www.amazon.in/gp/video/*",
+    "https://www.amazon.com/gp/video/*"
   ],
   "background": {
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "SIMKL x Hotstar + Hoichoi",
+    "default_title": "SIMKL Watched Grayer",
     "default_popup": "popup/popup.html"
   },
   "content_scripts": [
@@ -29,7 +34,11 @@
         "https://hotstar.com/*",
         "https://www.hotstar.com/*",
         "https://hoichoi.tv/*",
-        "https://www.hoichoi.tv/*"
+        "https://www.hoichoi.tv/*",
+        "https://www.primevideo.com/*",
+        "https://primevideo.com/*",
+        "https://www.amazon.in/gp/video/*",
+        "https://www.amazon.com/gp/video/*"
       ],
       "css": [
         "content.css"
@@ -41,17 +50,6 @@
         "content.js"
       ],
       "run_at": "document_idle"
-    }
-  ],
-  "web_accessible_resources": [
-    {
-      "resources": [],
-      "matches": [
-        "https://hotstar.com/*",
-        "https://www.hotstar.com/*",
-        "https://hoichoi.tv/*",
-        "https://www.hoichoi.tv/*"
-      ]
     }
   ],
   "browser_specific_settings": {

@@ -9,6 +9,7 @@
     tokenSaveButton: document.getElementById("token-save-button"),
     syncButton: document.getElementById("sync-button"),
     signoutButton: document.getElementById("signout-button"),
+    exportButton: document.getElementById("export-button"),
     username: document.getElementById("username"),
     avatarImage: document.getElementById("avatar-image"),
     avatarFallback: document.getElementById("avatar-fallback"),
@@ -18,6 +19,13 @@
     badgeToggle: document.getElementById("badge-toggle"),
     opacitySlider: document.getElementById("opacity-slider"),
     opacityValue: document.getElementById("opacity-value"),
+    modeSelect: document.getElementById("mode-select"),
+    statusBoxes: Array.from(document.querySelectorAll("[data-status]")),
+    ignoredRow: document.getElementById("ignored-row"),
+    ignoredText: document.getElementById("ignored-text"),
+    ignoredClear: document.getElementById("ignored-clear"),
+    libraryStats: document.getElementById("library-stats"),
+    pageStats: document.getElementById("page-stats"),
     errorMessage: document.getElementById("error-message"),
     debugMessage: document.getElementById("debug-message")
   };
@@ -40,6 +48,47 @@
     return new Date(value).toLocaleString();
   }
 
+  function describeLibrary(watchedData) {
+    const items = Array.isArray(watchedData?.items) ? watchedData.items : [];
+    if (!items.length) {
+      return "";
+    }
+
+    const counts = {};
+    items.forEach((item) => {
+      const status = item.status || "completed";
+      counts[status] = (counts[status] || 0) + 1;
+    });
+
+    const parts = [
+      ["completed", "completed"],
+      ["watching", "watching"],
+      ["plantowatch", "planned"],
+      ["hold", "on hold"],
+      ["dropped", "dropped"]
+    ]
+      .filter(([key]) => counts[key])
+      .map(([key, label]) => `${counts[key]} ${label}`);
+
+    return `${items.length} titles in library: ${parts.join(", ")}`;
+  }
+
+  async function refreshPageStats() {
+    try {
+      const [tab] = await browserApi.tabs.query({ active: true, currentWindow: true });
+      if (!tab?.id || !/hotstar\.com|hoichoi\.tv|primevideo\.com|amazon\.(in|com)\/gp\/video/.test(tab.url || "")) {
+        return;
+      }
+      const stats = await browserApi.tabs.sendMessage(tab.id, { type: "GET_PAGE_STATS" });
+      if (stats) {
+        elements.pageStats.textContent = `This page: ${stats.matched} matched, ${stats.dimmed} dimmed`;
+        elements.pageStats.classList.remove("hidden");
+      }
+    } catch (error) {
+      // Content script not loaded on this tab yet.
+    }
+  }
+
   function setBusyState(syncing) {
     elements.syncButton.disabled = syncing;
     elements.loginButton.disabled = syncing;
@@ -50,10 +99,7 @@
     const isSignedIn = Boolean(state?.auth?.accessToken);
     const profile = state?.profile || {};
     const syncState = state?.syncState || {};
-    const settings = {
-      ...storageApi.getDefaultSettings(),
-      ...(state?.settings || {})
-    };
+    const settings = storageApi.mergeSettings(state?.settings);
 
     elements.signedOut.classList.toggle("hidden", isSignedIn);
     elements.signedIn.classList.toggle("hidden", !isSignedIn);
@@ -72,6 +118,15 @@
     elements.badgeToggle.checked = Boolean(settings.showBadge);
     elements.opacitySlider.value = String(settings.opacity);
     elements.opacityValue.textContent = `${Math.round(settings.opacity * 100)}%`;
+
+    elements.modeSelect.value = settings.displayMode;
+    elements.statusBoxes.forEach((box) => {
+      box.checked = Boolean(settings.dimStatuses[box.dataset.status]);
+    });
+    const ignoredCount = settings.ignoredTitles.length;
+    elements.ignoredRow.classList.toggle("hidden", ignoredCount === 0);
+    elements.ignoredText.textContent = `${ignoredCount} ignored title${ignoredCount === 1 ? "" : "s"}`;
+    elements.libraryStats.textContent = describeLibrary(state?.watchedData);
 
     const avatarUrl = profile.avatarUrl || "";
     const initial = (profile.username || "S").slice(0, 1).toUpperCase();
@@ -190,6 +245,34 @@
     await refreshState();
   });
 
+  elements.exportButton.addEventListener("click", async () => {
+    setError("");
+
+    try {
+      const response = await browserApi.runtime.sendMessage({ type: "GET_STATE" });
+      if (!response?.ok) {
+        throw new Error(response?.error || "Failed to load data to export.");
+      }
+
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        ...response.state
+      };
+
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `watched-grayer-export-${Date.now()}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setError(error.message || "Export failed.");
+    }
+  });
+
   elements.enabledToggle.addEventListener("change", async (event) => {
     await updateSettings({ enabled: event.target.checked });
   });
@@ -198,11 +281,29 @@
     await updateSettings({ showBadge: event.target.checked });
   });
 
-  elements.opacitySlider.addEventListener("input", async (event) => {
+  let opacityTimer = null;
+  elements.opacitySlider.addEventListener("input", (event) => {
     const opacity = Number(event.target.value);
     elements.opacityValue.textContent = `${Math.round(opacity * 100)}%`;
-    await updateSettings({ opacity });
+    clearTimeout(opacityTimer);
+    opacityTimer = setTimeout(() => updateSettings({ opacity }), 150);
+  });
+
+  elements.modeSelect.addEventListener("change", async (event) => {
+    await updateSettings({ displayMode: event.target.value });
+  });
+
+  elements.statusBoxes.forEach((box) => {
+    box.addEventListener("change", async () => {
+      await updateSettings({ dimStatuses: { [box.dataset.status]: box.checked } });
+      refreshPageStats();
+    });
+  });
+
+  elements.ignoredClear.addEventListener("click", async () => {
+    await updateSettings({ ignoredTitles: [] });
   });
 
   refreshState();
+  refreshPageStats();
 })();

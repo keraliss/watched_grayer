@@ -2,28 +2,61 @@
   --simkl-watched-opacity: 0.35;
 }
 
-[data-simkl-watched="true"] {
-  filter: grayscale(1) saturate(0) opacity(var(--simkl-watched-opacity));
-  transition: filter 160ms ease;
+[data-simkl-status] {
   position: relative;
 }
 
-[data-simkl-watched="true"]::after {
-  content: "Watched";
+/* Dim everything inside the poster wrapper (img, <picture>, background-image layers).
+   The badge is a pseudo-element, not a child, so it stays crisp. */
+[data-simkl-dim="true"] > *,
+[data-simkl-dim="true"]:not(:has(*)) {
+  filter: grayscale(1) saturate(0) opacity(var(--simkl-watched-opacity)) !important;
+  transition: filter 160ms ease;
+}
+
+/* Peek at the original poster on hover. */
+[data-simkl-dim="true"]:hover > *,
+[data-simkl-dim="true"]:not(:has(*)):hover {
+  filter: none !important;
+}
+
+html[data-simkl-mode="hide"] [data-simkl-hide="true"] {
+  display: none !important;
+}
+
+[data-simkl-status]::after {
+  content: attr(data-simkl-label);
   position: absolute;
   top: 8px;
   right: 8px;
-  z-index: 2;
+  z-index: 10;
   padding: 4px 8px;
   border-radius: 999px;
   background: rgba(16, 18, 27, 0.88);
   color: #eef2ff;
   font: 600 11px/1 system-ui, sans-serif;
   letter-spacing: 0.02em;
+  white-space: nowrap;
   opacity: 0;
   pointer-events: none;
 }
 
-html[data-simkl-show-badge="true"] [data-simkl-watched="true"]::after {
+html[data-simkl-show-badge="true"] [data-simkl-status]::after {
   opacity: 1;
+}
+
+[data-simkl-status="watching"]::after {
+  background: rgba(37, 99, 235, 0.92);
+}
+
+[data-simkl-status="plantowatch"]::after {
+  background: rgba(124, 58, 237, 0.92);
+}
+
+[data-simkl-status="hold"]::after {
+  background: rgba(202, 138, 4, 0.92);
+}
+
+[data-simkl-status="dropped"]::after {
+  background: rgba(185, 28, 28, 0.92);
 }

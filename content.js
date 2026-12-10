@@ -1,5 +1,7 @@
 (function () {
   const CARD_SELECTOR = [
+    "article[data-card-title]",
+    "a[href*='/detail/']",
     "a[href*='/in/']",
     "a[href*='/movies/']",
     "a[href*='/tv/']",
@@ -28,11 +30,14 @@
     "h3"
   ].join(",");
 
-  const titleCache = new Map();
+  const matchCache = new Map();
   let appState = {
     settings: storageApi.getDefaultSettings(),
-    watchedData: storageApi.getEmptyWatchedData()
+    index: matcherApi.buildIndex(storageApi.getEmptyWatchedData()),
+    ignoredTitles: new Set()
   };
+  let lastContextCard = null;
+  let lastReportedCount = -1;
 
   function getCardElements() {
     const cards = new Set();
@@ -82,7 +87,29 @@
       return posterImage.closest("a") || posterImage.parentElement || posterImage;
     }
 
-    return node;
+    // Some sites (Prime Video) use a text-only overlay link that sits next to the poster
+    // instead of wrapping it. Climb to the nearest card-sized ancestor that holds the image.
+    return findCardAncestorWithImage(node) || node;
+  }
+
+  function findCardAncestorWithImage(node) {
+    let current = node.parentElement;
+
+    for (let depth = 0; current && depth < 5; depth += 1) {
+      const images = current.querySelectorAll("img");
+      if (images.length > 2) {
+        return null;
+      }
+
+      if (images.length > 0) {
+        const rect = current.getBoundingClientRect();
+        return rect.width < 600 ? current : null;
+      }
+
+      current = current.parentElement;
+    }
+
+    return null;
   }
 
   function cleanCandidateTitle(value) {
@@ -93,10 +120,25 @@
     return String(value).replace(/\s+/g, " ").trim();
   }
 
+  // Prime Video: the overlay link to /detail/ carries the clean title as its text.
+  function primeDetailLinkTitle(node) {
+    const link = node.matches?.("a[href*='/detail/']")
+      ? node
+      : node.querySelector?.("a[href*='/detail/']");
+    if (!link) {
+      return "";
+    }
+    return link.getAttribute("aria-label") || link.textContent || "";
+  }
+
   function extractTitleFromNode(node) {
     const datasetCandidates = [
       node.getAttribute("aria-label"),
       node.getAttribute("title"),
+      node.dataset?.cardTitle,
+      node.closest?.("[data-card-title]")?.dataset.cardTitle,
+      node.querySelector?.("[data-card-title]")?.dataset.cardTitle,
+      primeDetailLinkTitle(node),
       node.dataset?.title,
       node.dataset?.name
     ];
@@ -175,44 +217,83 @@
     return Array.from(ids);
   }
 
-  function isWatched(rawTitle, externalIds) {
+  function findMatch(rawTitle, externalIds) {
     const cacheKey = `${rawTitle}::${externalIds.join(",")}`;
-    if (titleCache.has(cacheKey)) {
-      return titleCache.get(cacheKey);
+    if (matchCache.has(cacheKey)) {
+      return matchCache.get(cacheKey);
     }
 
-    const watched = matcherApi.isWatchedMatch({
+    const match = matcherApi.findMatch({
       rawTitle,
       externalIds,
-      watchedData: appState.watchedData
+      index: appState.index,
+      ignoredTitles: appState.ignoredTitles
     });
 
-    titleCache.set(cacheKey, watched);
-    return watched;
+    matchCache.set(cacheKey, match);
+    return match;
   }
 
-  function applyWatchedState(card, watched) {
+  function describeEntry(entry) {
+    switch (entry.status) {
+      case "completed":
+        return entry.rating ? `Watched \u00b7 \u2605${entry.rating}` : "Watched";
+      case "watching":
+        if (entry.nextToWatch) {
+          return `Next ${entry.nextToWatch}`;
+        }
+        if (entry.totalEpisodes) {
+          return `${entry.watchedEpisodes || 0}/${entry.totalEpisodes} eps`;
+        }
+        return "Watching";
+      case "hold":
+        return "On hold";
+      case "dropped":
+        return "Dropped";
+      case "plantowatch":
+        return "Planned";
+      default:
+        return "On SIMKL";
+    }
+  }
+
+  function setMarks(element, marks) {
+    for (const [key, value] of Object.entries(marks)) {
+      if (value === null) {
+        delete element.dataset[key];
+      } else {
+        element.dataset[key] = value;
+      }
+    }
+  }
+
+  function applyMatchState(card, title, match) {
     const visualTarget = resolveVisualTarget(card);
     if (!visualTarget) {
       return;
     }
 
     card.dataset.simklProcessed = "true";
-    visualTarget.dataset.simklProcessed = "true";
+    card.dataset.simklTitle = title || "";
 
-    if (!appState.settings.enabled) {
-      card.dataset.simklWatched = "false";
-      visualTarget.dataset.simklWatched = "false";
-      return;
-    }
+    const settings = appState.settings;
+    const entry = settings.enabled && match ? match.entry : null;
+    const dim = Boolean(entry && settings.dimStatuses[entry.status]);
 
-    if (watched) {
-      card.dataset.simklWatched = "true";
-      visualTarget.dataset.simklWatched = "true";
-      visualTarget.style.setProperty("--simkl-watched-opacity", String(appState.settings.opacity));
-    } else {
-      card.dataset.simklWatched = "false";
-      visualTarget.dataset.simklWatched = "false";
+    setMarks(visualTarget, {
+      simklStatus: entry ? entry.status : null,
+      simklLabel: entry ? describeEntry(entry) : null,
+      simklDim: dim ? "true" : null,
+      // kept for backwards compatibility with older CSS/selectors
+      simklWatched: dim ? "true" : "false"
+    });
+    setMarks(card, {
+      simklHide: dim && settings.displayMode === "hide" ? "true" : null,
+      simklMatched: entry ? `${entry.title}${entry.year ? ` (${entry.year})` : ""} [${match.kind}]` : null
+    });
+
+    if (dim) {
+      visualTarget.style.setProperty("--simkl-watched-opacity", String(settings.opacity));
     }
   }
 
@@ -255,14 +336,35 @@
 
     const title = extractTitleFromNode(card);
     const externalIds = extractExternalIds(card);
-    const watched = title ? isWatched(title, externalIds) : false;
+    const match = title || externalIds.length ? findMatch(title, externalIds) : null;
 
-    applyWatchedState(card, watched);
+    applyMatchState(card, title, match);
+  }
+
+  function getPageStats() {
+    const stats = { dimmed: 0, matched: 0 };
+    document.querySelectorAll("[data-simkl-status]").forEach((node) => {
+      stats.matched += 1;
+      if (node.dataset.simklDim === "true") {
+        stats.dimmed += 1;
+      }
+    });
+    return stats;
+  }
+
+  function reportStats() {
+    const { dimmed } = getPageStats();
+    if (dimmed === lastReportedCount) {
+      return;
+    }
+    lastReportedCount = dimmed;
+    browserApi.runtime.sendMessage({ type: "PAGE_STATS", dimmed }).catch(() => {});
   }
 
   function processCards() {
     const cards = getCardElements();
     cards.forEach(processCard);
+    reportStats();
   }
 
   const debouncedProcessCards = matcherApi.debounce(processCards, 300);
@@ -273,22 +375,46 @@
       return;
     }
 
+    const settings = storageApi.mergeSettings(response.settings);
     appState = {
-      settings: {
-        ...storageApi.getDefaultSettings(),
-        ...(response.settings || {})
-      },
-      watchedData: storageApi.normalizeWatchedData(response.watchedData)
+      settings,
+      index: matcherApi.buildIndex(storageApi.normalizeWatchedData(response.watchedData)),
+      ignoredTitles: new Set(settings.ignoredTitles)
     };
 
-    document.documentElement.dataset.simklShowBadge = String(Boolean(appState.settings.showBadge));
-    titleCache.clear();
+    document.documentElement.dataset.simklShowBadge = String(Boolean(settings.showBadge));
+    document.documentElement.dataset.simklMode = settings.displayMode;
+    matchCache.clear();
     processCards();
   }
 
-  browserApi.runtime.onMessage.addListener((message) => {
+  document.addEventListener(
+    "contextmenu",
+    (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      lastContextCard = target?.closest("[data-simkl-processed]") || null;
+    },
+    true
+  );
+
+  async function ignoreLastCard() {
+    const title = lastContextCard?.dataset.simklTitle;
+    const normalized = matcherApi.normalizeTitle(title);
+    if (!normalized) {
+      return;
+    }
+
+    const ignoredTitles = Array.from(new Set([...appState.settings.ignoredTitles, normalized]));
+    await browserApi.runtime.sendMessage({ type: "UPDATE_SETTINGS", settings: { ignoredTitles } });
+  }
+
+  browserApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message?.type === "WATCHED_DATA_UPDATED") {
       hydrateState();
+    } else if (message?.type === "IGNORE_LAST_CARD") {
+      ignoreLastCard();
+    } else if (message?.type === "GET_PAGE_STATS") {
+      sendResponse(getPageStats());
     }
   });
 

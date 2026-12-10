@@ -3,15 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>SIMKL x Hotstar + Hoichoi</title>
+    <title>SIMKL Watched Grayer</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
     <main class="popup">
       <section class="hero">
-        <p class="eyebrow">SIMKL x Hotstar + Hoichoi</p>
+        <p class="eyebrow">SIMKL x Hotstar + Hoichoi + Prime Video</p>
         <h1>Watched Grayer</h1>
-        <p class="subtle">Gray out Hotstar and Hoichoi titles you have already watched on SIMKL.</p>
+        <p class="subtle">Gray out Hotstar, Hoichoi and Prime Video titles you have already watched on SIMKL.</p>
       </section>
 
       <section class="panel status-panel">
@@ -69,13 +69,16 @@
             <p id="sync-status" class="value">Idle</p>
           </div>
         </div>
+
+        <p id="library-stats" class="hint"></p>
+        <p id="page-stats" class="hint hidden"></p>
       </section>
 
       <section class="panel">
         <label class="toggle-row" for="enabled-toggle">
           <span>
-            <span class="label">Enable on Hotstar</span>
-            <span class="hint">Instantly dim watched cards on Hotstar and Hoichoi.</span>
+            <span class="label">Enabled</span>
+            <span class="hint">Instantly dim watched cards on supported sites.</span>
           </span>
           <input id="enabled-toggle" type="checkbox" checked />
         </label>
@@ -95,6 +98,39 @@
             <output id="opacity-value">35%</output>
           </div>
         </label>
+
+        <label class="slider-block" for="mode-select">
+          <span class="label">Watched cards</span>
+          <select id="mode-select" class="select">
+            <option value="dim">Dim them</option>
+            <option value="hide">Hide them completely</option>
+          </select>
+        </label>
+
+        <div class="slider-block">
+          <span class="label">Dim titles that are</span>
+          <div class="status-grid">
+            <label><input type="checkbox" data-status="completed" /> Completed</label>
+            <label><input type="checkbox" data-status="dropped" /> Dropped</label>
+            <label><input type="checkbox" data-status="watching" /> Watching</label>
+            <label><input type="checkbox" data-status="hold" /> On hold</label>
+            <label><input type="checkbox" data-status="plantowatch" /> Plan to watch</label>
+          </div>
+          <span class="hint">Matches that are not dimmed still get a colored badge.</span>
+        </div>
+
+        <div id="ignored-row" class="ignored-row hidden">
+          <span id="ignored-text" class="hint"></span>
+          <button id="ignored-clear" class="button ghost small" type="button">Clear</button>
+        </div>
+        <p class="hint">Wrong match? Right-click the poster and choose Watched Grayer: wrong match.</p>
+      </section>
+
+      <section class="panel">
+        <div class="actions">
+          <button id="export-button" class="button ghost" type="button">Export Data (JSON)</button>
+        </div>
+        <p class="hint">Downloads your SIMKL auth, profile, watched history, and settings as a JSON file.</p>
       </section>
 
       <p id="error-message" class="error hidden"></p>

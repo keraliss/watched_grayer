@@ -202,3 +202,40 @@ h1 {
   margin-top: 12px;
   color: #fda4af;
 }
+
+.select {
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.status-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+  margin: 8px 0 4px;
+  font-size: 13px;
+}
+
+.status-grid input {
+  accent-color: #f97316;
+}
+
+.ignored-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ignored-row.hidden {
+  display: none;
+}
+
+.button.small {
+  padding: 4px 10px;
+  font-size: 12px;
+}
