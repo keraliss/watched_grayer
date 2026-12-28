@@ -4,6 +4,7 @@ const SYNC_ALARM_NAME = "simkl-sync";
 const SYNC_INTERVAL_MINUTES = 360;
 const IGNORE_MENU_ID = "simkl-ignore-match";
 const SITE_PATTERNS = [
+  "https://www.netflix.com/*",
   "https://hotstar.com/*",
   "https://www.hotstar.com/*",
   "https://hoichoi.tv/*",
@@ -55,7 +56,7 @@ async function syncInBackground() {
     await syncWatchedData();
     await storageApi.setSyncState({ status: "idle", error: null });
   } catch (error) {
-    await storageApi.setSyncState({ status: "error", error: error.message || "Sync failed." });
+    await recordFailure(error, "Sync failed.");
   }
 }
 
@@ -90,30 +91,127 @@ async function syncWatchedData(options = {}) {
   return watchedData;
 }
 
-async function signIn() {
-  const auth = await simklApi.signIn();
+// Records a failed request. A 401 means SIMKL does not accept the token, so it is dropped
+// and the popup goes back to "Not connected" with the reason. Settings are kept.
+async function recordFailure(error, fallback, rejectedMessage) {
+  const rejected = error?.status === 401;
+  const message = rejected
+    ? rejectedMessage || "SIMKL no longer accepts the saved sign-in. Connect again."
+    : error?.message || fallback;
+
+  if (rejected) {
+    await storageApi.setAuth(null);
+    await storageApi.setProfile(null);
+  }
+
+  await storageApi.setSyncState({ status: "error", error: message });
+  return message;
+}
+
+// Saves the token first, because SIMKL delivers a PIN token only once, then checks it.
+// Throws only when SIMKL rejects the token. Other failures leave it saved for a retry.
+async function connectWithToken(auth, rejectedMessage) {
   await storageApi.setAuth(auth);
+  await storageApi.setPendingPin(null);
   await storageApi.setSyncState({ status: "syncing", error: null });
 
   try {
-    await simklApi.fetchProfile(auth.accessToken);
-  } catch (error) {
-    await storageApi.setSyncState({
-      status: "error",
-      error: "Connected, but failed to load your SIMKL profile."
-    });
-  }
-
-  try {
+    try {
+      await simklApi.fetchProfile(auth.accessToken);
+    } catch (error) {
+      if (error?.status === 401) {
+        throw error;
+      }
+      // The name is cosmetic, so still try the sync.
+    }
     await syncWatchedData({ force: true });
   } catch (error) {
-    await storageApi.setSyncState({
-      status: "error",
-      error: error.message || "Connected, but first sync failed."
-    });
+    const message = await recordFailure(
+      error,
+      "Connected, but the first sync failed.",
+      rejectedMessage
+    );
+    if (error?.status === 401) {
+      throw new Error(message);
+    }
   }
 
   return auth;
+}
+
+async function signIn() {
+  let auth;
+  try {
+    auth = await simklApi.signIn();
+  } catch (error) {
+    // The popup closes when the sign-in window opens, so keep the reason for next time.
+    await storageApi.setSyncState({
+      status: "error",
+      error: error?.message || "Sign-in failed."
+    });
+    throw error;
+  }
+
+  return connectWithToken(auth, "SIMKL rejected the token it just issued. Try connecting again.");
+}
+
+// PIN sign-in lives here so that both the sign-in tab and the popup can finish it.
+let pinCheckInFlight = null;
+
+function checkPendingPin() {
+  // The token is delivered once, so two callers must share a single request.
+  pinCheckInFlight ||= runPinCheck().finally(() => {
+    pinCheckInFlight = null;
+  });
+  return pinCheckInFlight;
+}
+
+async function runPinCheck() {
+  const auth = await storageApi.getAuth();
+  if (auth?.accessToken) {
+    return "connected";
+  }
+
+  const pin = await storageApi.getPendingPin();
+  if (!pin) {
+    return "none";
+  }
+
+  if (Date.now() >= pin.expiresAt) {
+    await storageApi.setPendingPin(null);
+    return "expired";
+  }
+
+  const { accessToken, gone } = await simklApi.checkPin(pin.userCode);
+  if (accessToken) {
+    await connectWithToken(
+      { accessToken, tokenType: "Bearer", createdAt: new Date().toISOString() },
+      "SIMKL approved the code but rejected the token it issued. Revoke this app under " +
+        "Connected Apps on simkl.com, then connect again."
+    );
+    return "connected";
+  }
+
+  if (gone) {
+    await storageApi.setPendingPin(null);
+    return "expired";
+  }
+
+  return "pending";
+}
+
+async function startPin() {
+  // An earlier code may already be approved, for example when the sign-in tab was closed.
+  const status = await checkPendingPin().catch(() => "none");
+  if (status === "connected") {
+    return { status };
+  }
+
+  const { expiresIn, ...pin } = await simklApi.requestPin();
+  const pending = { ...pin, expiresAt: Date.now() + expiresIn * 1000 };
+  await storageApi.setPendingPin(pending);
+  await storageApi.setSyncState({ status: "idle", error: null });
+  return { status: "pending", pin: pending };
 }
 
 async function signOut() {
@@ -121,35 +219,23 @@ async function signOut() {
   await notifyWatchedDataUpdated();
 }
 
-async function setAccessToken(accessToken) {
-  const auth = {
-    accessToken,
-    tokenType: "Bearer",
-    createdAt: new Date().toISOString()
-  };
+async function setAccessToken(input) {
+  const accessToken = String(input || "")
+    .trim()
+    .replace(/^Bearer\s+/i, "")
+    .replace(/^["']+|["']+$/g, "");
 
-  await storageApi.setAuth(auth);
-  await storageApi.setSyncState({ status: "syncing", error: null });
-
-  try {
-    await simklApi.fetchProfile(auth.accessToken);
-  } catch (error) {
-    await storageApi.setSyncState({
-      status: "error",
-      error: "Token saved, but profile lookup failed."
-    });
+  if (/^[A-Z0-9]{4,8}$/i.test(accessToken)) {
+    throw new Error(
+      "That looks like the short sign-in code, not an access token. Enter it at simkl.com/pin."
+    );
   }
 
-  try {
-    await syncWatchedData({ force: true });
-  } catch (error) {
-    await storageApi.setSyncState({
-      status: "error",
-      error: error.message || "Token saved, but watched-history sync failed."
-    });
-  }
-
-  return auth;
+  return connectWithToken(
+    { accessToken, tokenType: "Bearer", createdAt: new Date().toISOString() },
+    "SIMKL rejected this token. A client ID, a client secret or a token from another app does " +
+      "not work here. Use Connect SIMKL instead."
+  );
 }
 
 async function initAlarm() {
@@ -191,6 +277,14 @@ browserApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return { ok: true, auth };
       }
 
+      case "AUTH_PIN_START": {
+        return { ok: true, ...(await startPin()) };
+      }
+
+      case "AUTH_PIN_CHECK": {
+        return { ok: true, status: await checkPendingPin() };
+      }
+
       case "AUTH_SIGN_OUT": {
         await signOut();
         return { ok: true };
@@ -209,11 +303,7 @@ browserApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
           await storageApi.setSyncState({ status: "idle", error: null });
           return { ok: true, watchedData: result };
         } catch (error) {
-          await storageApi.setSyncState({
-            status: "error",
-            error: error.message || "Sync failed."
-          });
-          return { ok: false, error: error.message || "Sync failed." };
+          return { ok: false, error: await recordFailure(error, "Sync failed.") };
         }
       }
 
@@ -255,21 +345,18 @@ browserApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
   };
 
-  handler()
-    .then(sendResponse)
-    .catch(async (error) => {
-      if (error?.status === 401) {
-        await storageApi.setSyncState({
-          status: "error",
-          error: "SIMKL session expired. Please sign in again."
-        });
-      }
+  const reply = handler().catch((error) => ({
+    ok: false,
+    error: error?.message || "Unexpected error."
+  }));
 
-      sendResponse({
-        ok: false,
-        error: error?.message || "Unexpected error."
-      });
-    });
+  // Safari and Firefox (the `browser` namespace) expect the listener to return a Promise;
+  // Safari does not reliably deliver async sendResponse calls from a service worker.
+  // Chrome only supports the sendResponse + `return true` style.
+  if (globalThis.browser?.runtime?.onMessage) {
+    return reply;
+  }
 
+  reply.then(sendResponse);
   return true;
 });

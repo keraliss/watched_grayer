@@ -9,9 +9,9 @@
   <body>
     <main class="popup">
       <section class="hero">
-        <p class="eyebrow">SIMKL x Hotstar + Hoichoi + Prime Video</p>
+        <p class="eyebrow">SIMKL x Netflix + Hotstar + Hoichoi + Prime Video</p>
         <h1>Watched Grayer</h1>
-        <p class="subtle">Gray out Hotstar, Hoichoi and Prime Video titles you have already watched on SIMKL.</p>
+        <p class="subtle">Gray out Netflix, Hotstar, Hoichoi and Prime Video titles you have already watched on SIMKL.</p>
       </section>
 
       <section class="panel status-panel">
@@ -23,6 +23,8 @@
           <span id="connection-badge" class="status-badge">Checking</span>
         </div>
       </section>
+
+      <p id="error-message" class="error hidden"></p>
 
       <section id="signed-out" class="panel">
         <p class="value">Not connected to SIMKL yet.</p>
@@ -133,7 +135,6 @@
         <p class="hint">Downloads your SIMKL auth, profile, watched history, and settings as a JSON file.</p>
       </section>
 
-      <p id="error-message" class="error hidden"></p>
       <p id="debug-message" class="hint hidden"></p>
     </main>
 

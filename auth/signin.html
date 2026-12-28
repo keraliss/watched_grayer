@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Connect SIMKL - Watched Grayer</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #0f1117;
+        color: #eef2ff;
+        font: 15px/1.5 system-ui, sans-serif;
+      }
+      main {
+        max-width: 420px;
+        padding: 32px;
+        border-radius: 16px;
+        background: #181b25;
+        text-align: center;
+      }
+      h1 { margin: 0 0 8px; font-size: 22px; }
+      p { color: #a5adc6; }
+      #code {
+        margin: 20px 0;
+        font: 700 36px/1 ui-monospace, monospace;
+        letter-spacing: 0.15em;
+        color: #fff;
+      }
+      a.button {
+        display: inline-block;
+        padding: 10px 18px;
+        border-radius: 999px;
+        background: #2563eb;
+        color: #fff;
+        text-decoration: none;
+        font-weight: 600;
+      }
+      #status { margin-top: 20px; }
+      .error { color: #f87171; }
+      .ok { color: #4ade80; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Connect SIMKL</h1>
+      <p>Open SIMKL, sign in, and enter this code:</p>
+      <div id="code">......</div>
+      <a id="open-link" class="button" href="https://simkl.com/pin" target="_blank" rel="noopener">Open simkl.com/pin</a>
+      <p id="status">Requesting a code...</p>
+    </main>
+    <script src="../lib/browser.js"></script>
+    <script src="signin.js"></script>
+  </body>
+</html>

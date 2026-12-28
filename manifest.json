@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "SIMKL Watched Grayer (Hotstar, Hoichoi, Prime Video)",
+  "name": "SIMKL Watched Grayer",
   "version": "0.1.0",
-  "description": "Dims watched Hotstar, Hoichoi and Prime Video titles using your SIMKL watch history.",
+  "description": "Dims watched Netflix, Hotstar, Hoichoi and Prime Video titles using your SIMKL watch history.",
   "permissions": [
     "storage",
     "alarms",
@@ -15,6 +15,7 @@
     "https://www.hoichoi.tv/*",
     "https://hoichoi.tv/*",
     "https://api.simkl.com/*",
+    "https://www.netflix.com/*",
     "https://simkl.com/*",
     "https://www.primevideo.com/*",
     "https://primevideo.com/*",
@@ -31,6 +32,7 @@
   "content_scripts": [
     {
       "matches": [
+        "https://www.netflix.com/*",
         "https://hotstar.com/*",
         "https://www.hotstar.com/*",
         "https://hoichoi.tv/*",
