@@ -1,5 +1,9 @@
 (function () {
   const CARD_SELECTOR = [
+    // Netflix: each poster is an anchor inside .title-card with the title in aria-label.
+    ".title-card a[href*='/watch/']",
+    ".title-card a[href*='/title/']",
+    "a.slider-refocus",
     "article[data-card-title]",
     "a[href*='/detail/']",
     "a[href*='/in/']",
@@ -131,6 +135,15 @@
     return link.getAttribute("aria-label") || link.textContent || "";
   }
 
+  // Netflix: boxart images usually have an empty alt, but the card keeps the title in a
+  // hidden .fallback-text paragraph (and in aria-label on the anchor).
+  function netflixFallbackTitle(node) {
+    const fallback =
+      node.querySelector?.(".fallback-text") ||
+      node.closest?.(".title-card")?.querySelector(".fallback-text");
+    return fallback?.textContent || "";
+  }
+
   function extractTitleFromNode(node) {
     const datasetCandidates = [
       node.getAttribute("aria-label"),
@@ -139,6 +152,7 @@
       node.closest?.("[data-card-title]")?.dataset.cardTitle,
       node.querySelector?.("[data-card-title]")?.dataset.cardTitle,
       primeDetailLinkTitle(node),
+      netflixFallbackTitle(node),
       node.dataset?.title,
       node.dataset?.name
     ];

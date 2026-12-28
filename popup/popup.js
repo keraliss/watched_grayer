@@ -76,7 +76,7 @@
   async function refreshPageStats() {
     try {
       const [tab] = await browserApi.tabs.query({ active: true, currentWindow: true });
-      if (!tab?.id || !/hotstar\.com|hoichoi\.tv|primevideo\.com|amazon\.(in|com)\/gp\/video/.test(tab.url || "")) {
+      if (!tab?.id || !/netflix\.com|hotstar\.com|hoichoi\.tv|primevideo\.com|amazon\.(in|com)\/gp\/video/.test(tab.url || "")) {
         return;
       }
       const stats = await browserApi.tabs.sendMessage(tab.id, { type: "GET_PAGE_STATS" });
@@ -146,7 +146,21 @@
   }
 
   async function refreshState() {
-    const response = await browserApi.runtime.sendMessage({ type: "GET_STATE" });
+    let response;
+    try {
+      response = await Promise.race([
+        browserApi.runtime.sendMessage({ type: "GET_STATE" }),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("The background script did not respond.")), 5000)
+        )
+      ]);
+    } catch (error) {
+      elements.connectionText.textContent = "Extension background not responding";
+      elements.connectionBadge.textContent = "Error";
+      setError(`${error.message || "Failed to reach the background script."} Try disabling and re-enabling the extension.`);
+      return;
+    }
+
     if (!response?.ok) {
       setError(response?.error || "Failed to load extension state.");
       return;
@@ -174,6 +188,15 @@
     setError("");
     setBusyState(true);
 
+    // Safari has no identity.launchWebAuthFlow, so use the SIMKL PIN sign-in page instead.
+    if (!browserApi.identity?.launchWebAuthFlow) {
+      const tabsApi = (globalThis.browser || globalThis.chrome).tabs;
+      await tabsApi.create({ url: browserApi.runtime.getURL("auth/signin.html") });
+      setBusyState(false);
+      window.close();
+      return;
+    }
+
     try {
       const response = await browserApi.runtime.sendMessage({ type: "AUTH_START" });
       if (!response?.ok) {
@@ -200,6 +223,7 @@
 
       await refreshState();
     } catch (error) {
+      await refreshState();
       setError(error.message || "Sync failed.");
     } finally {
       setBusyState(false);
@@ -229,6 +253,7 @@
       elements.tokenInput.value = "";
       await refreshState();
     } catch (error) {
+      await refreshState();
       setError(error.message || "Failed to use access token.");
     } finally {
       setBusyState(false);
@@ -304,6 +329,20 @@
     await updateSettings({ ignoredTitles: [] });
   });
 
-  refreshState();
+  // Finishes a PIN sign-in that was approved after its tab was closed or paused.
+  async function finishPendingPin() {
+    try {
+      if (!(await storageApi.getPendingPin())) {
+        return;
+      }
+      setDebug("Checking whether SIMKL approved your sign-in code...");
+      await browserApi.runtime.sendMessage({ type: "AUTH_PIN_CHECK" });
+    } catch (error) {
+      // Offline or background asleep. The next popup open tries again.
+    }
+    await refreshState();
+  }
+
+  refreshState().then(finishPendingPin);
   refreshPageStats();
 })();
